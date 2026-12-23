@@ -9,6 +9,7 @@ from member.repositories.schedule_repository import SQLiteScheduleRepository
 from member.services.scheduler import Scheduler
 from member.services.study_service import StudyService
 
+from member.ui.input import wait_for_enter
 from member.ui.menu import select_option
 from member.ui.decks import choose_deck, create_deck
 from member.ui.flashcards import (
@@ -65,15 +66,11 @@ def main() -> None:
                     ],
                 )
 
-                # Escape on the main menu simply redraws it.
-                if choice is None:
+                if choice is None or choice == "Exit":
                     break
 
                 if choice == "Study a deck":
-                    deck = choose_deck(
-                        console,
-                        deck_repository,
-                    )
+                    deck = choose_deck(console, deck_repository)
 
                     if deck is None:
                         continue
@@ -84,7 +81,6 @@ def main() -> None:
                         deck,
                     )
 
-                    # Escape during studying returns to the main menu.
                     if not completed:
                         continue
 
@@ -98,17 +94,17 @@ def main() -> None:
                     if deck is None:
                         continue
 
-                    add_card(
+                    completed = add_card(
                         console,
                         card_repository,
                         deck,
                     )
 
+                    if not completed:
+                        continue
+
                 elif choice == "Browse a deck":
-                    deck = choose_deck(
-                        console,
-                        deck_repository,
-                    )
+                    deck = choose_deck(console, deck_repository)
 
                     if deck is None:
                         continue
@@ -120,17 +116,17 @@ def main() -> None:
                     )
 
                 elif choice == "Create deck":
-                    create_deck(
+                    completed = create_deck(
                         console,
                         deck_repository,
                     )
 
-                elif choice == "Exit":
-                    break
+                    if not completed:
+                        continue
 
-                # Only pause after an action has completed.
-                console.input(
-                    "\n[dim]Press Enter to return to the menu...[/]"
+                wait_for_enter(
+                    console,
+                    "\n[dim]Press Enter to return to the main menu (Esc to skip)...[/]",
                 )
 
     except KeyboardInterrupt:

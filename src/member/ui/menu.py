@@ -23,6 +23,8 @@ from prompt_toolkit.data_structures import Size
 from prompt_toolkit.output.vt100 import Vt100_Output
 from prompt_toolkit.shortcuts import PromptSession
 
+from member.ui.input import create_prompt_session
+
 def create_terminal_output() -> Vt100_Output:
     def get_size() -> Size:
         size = shutil.get_terminal_size(fallback=(80, 24))
@@ -85,12 +87,8 @@ def select_option(
     def interrupt(event):
         event.app.exit(exception=KeyboardInterrupt())
 
-    session = PromptSession(
-        output=create_terminal_output(),
-    )
-
-    result = session.prompt(
-        "> ",
+    result = create_prompt_session().prompt(
+        "› ",
         key_bindings=bindings,
     )
 

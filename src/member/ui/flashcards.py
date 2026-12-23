@@ -13,6 +13,7 @@ from member.models.deck import Deck
 from member.models.review import ReviewRating
 from member.repositories.card_repository import SQLiteCardRepository
 from member.services.study_service import StudyService
+from member.ui.input import prompt_text, wait_for_enter
 from member.ui.menu import select_option
 
 
@@ -99,9 +100,11 @@ def study_cards(
 
         show_card(console, card, index, len(cards))
 
-        console.input(
-            "\n[dim]Press Enter to reveal the answer...[/]"
-        )
+        if not wait_for_enter(
+            console,
+            "\n[dim]Press Enter to reveal the answer (Esc to cancel)...[/]",
+        ):
+            return False
 
         console.clear()
 
@@ -172,21 +175,37 @@ def add_card(
     console: Console,
     repository: SQLiteCardRepository,
     deck: Deck,
-) -> None:
+) -> bool:
     console.clear()
     console.rule("[bold cyan]ADD FLASHCARD[/]")
 
-    front = Prompt.ask("Front", console=console).strip()
+    # Get front.
+    while True:
+        front = prompt_text(console, "Front")
 
-    if not front:
+        if front is None:
+            return False
+
+        front = front.strip()
+
+        if front:
+            break
+
         console.print("[red]Front cannot be empty.[/]")
-        return
 
-    back = Prompt.ask("Back", console=console).strip()
+    # Get back.
+    while True:
+        back = prompt_text(console, "Back")
 
-    if not back:
+        if back is None:
+            return False
+
+        back = back.strip()
+
+        if back:
+            break
+
         console.print("[red]Back cannot be empty.[/]")
-        return
 
     card = repository.add(
         front,
@@ -209,6 +228,7 @@ def add_card(
     console.print("\n[bold green]Back[/]")
     render_content(console, card.back)
 
+    return True
 
 def browse_cards(
     console: Console,

@@ -1,8 +1,9 @@
 from rich.console import Console
-from rich.prompt import Prompt
+from rich.panel import Panel
 
 from member.models.deck import Deck
 from member.repositories.deck_repository import SQLiteDeckRepository
+from member.ui.input import prompt_text
 from member.ui.menu import select_option
 
 def choose_deck(
@@ -33,22 +34,36 @@ def choose_deck(
 def create_deck(
     console: Console,
     repository: SQLiteDeckRepository,
-) -> None:
+) -> bool:
     console.clear()
     console.rule("[bold cyan]CREATE DECK[/]")
 
-    name = Prompt.ask("Deck name").strip()
+    while True:
+        name = prompt_text(console, "Deck name")
 
-    if not name:
+        if name is None:
+            return False
+
+        name = name.strip()
+
+        if name:
+            break
+
         console.print("[red]Deck name cannot be empty.[/]")
-        return
 
     try:
         deck = repository.add(name)
     except ValueError as exc:
         console.print(f"[red]{exc}[/]")
-        return
+        return True
 
     console.print(
-        f"\n[bold green]Created deck:[/] {deck.name}"
+        Panel(
+            f"[bold green]Deck created![/]\n\n"
+            f"Created [cyan]{deck.name}[/].",
+            border_style="green",
+            padding=(1, 3),
+        )
     )
+
+    return True
