@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from member.models.schedule import Schedule
 
+
 class SQLiteScheduleRepository:
 
     def __init__(self, database):
@@ -32,7 +33,9 @@ class SQLiteScheduleRepository:
     def _to_schedule(row: sqlite3.Row) -> Schedule:
         return Schedule(
             card_id=row["card_id"],
-            due_at=SQLiteScheduleRepository._to_datetime(row["due_at"]),
+            due_at=SQLiteScheduleRepository._to_datetime(
+                row["due_at"]
+            ),
             interval_seconds=row["interval_seconds"],
             repetitions=row["repetitions"],
         )
@@ -60,6 +63,7 @@ class SQLiteScheduleRepository:
 
     def get_due_card_ids(
         self,
+        deck_id: int,
         now: datetime | None = None,
     ) -> list[int]:
         now = now or datetime.now(timezone.utc)
@@ -71,13 +75,20 @@ class SQLiteScheduleRepository:
             FROM cards
             LEFT JOIN schedules
                 ON cards.id = schedules.card_id
-            WHERE schedules.card_id IS NULL
-               OR schedules.due_at <= ?
+            WHERE cards.deck_id = ?
+              AND (
+                  schedules.card_id IS NULL
+                  OR schedules.due_at <= ?
+              )
             ORDER BY
+                CASE
+                    WHEN schedules.card_id IS NULL THEN 0
+                    ELSE 1
+                END,
                 schedules.due_at ASC,
                 cards.id ASC
             """,
-            (now_string,),
+            (deck_id, now_string),
         ).fetchall()
 
         return [row["id"] for row in rows]
@@ -107,5 +118,14 @@ class SQLiteScheduleRepository:
                 ),
             )
 
-    def count_due(self, now: datetime | None = None) -> int:
-        return len(self.get_due_card_ids(now))
+    def count_due(
+        self,
+        deck_id: int,
+        now: datetime | None = None,
+    ) -> int:
+        return len(
+            self.get_due_card_ids(
+                deck_id=deck_id,
+                now=now,
+            )
+        )

@@ -4,7 +4,7 @@ from pathlib import Path
 
 class Database:
 
-    def __init__(self, path: str | Path = "flashcards.db"):
+    def __init__(self, path: str | Path = "data/cards.db"):
         if str(path) != ":memory:":
             path = Path(path).expanduser()
             path.parent.mkdir(parents=True, exist_ok=True)

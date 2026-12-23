@@ -21,9 +21,10 @@ class StudyService:
         self._schedules = schedules
         self._scheduler = scheduler
 
-    def get_due_cards(self) -> list[Card]:
+    def get_due_cards(self, deck_id: int) -> list[Card]:
         due_ids = self._schedules.get_due_card_ids(
-            datetime.now(timezone.utc)
+            deck_id=deck_id,
+            now=datetime.now(timezone.utc),
         )
 
         return self._cards.get_many(due_ids)

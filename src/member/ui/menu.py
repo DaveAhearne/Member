@@ -1,16 +1,45 @@
+from prompt_toolkit import prompt
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.keys import Keys
+
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+
 from prompt_toolkit import prompt
 from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.keys import Keys
 
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+import os
+import sys
+import shutil
+
+from prompt_toolkit.data_structures import Size
+from prompt_toolkit.output.vt100 import Vt100_Output
+from prompt_toolkit.shortcuts import PromptSession
+
+def create_terminal_output() -> Vt100_Output:
+    def get_size() -> Size:
+        size = shutil.get_terminal_size(fallback=(80, 24))
+        return Size(rows=size.lines, columns=size.columns)
+
+    return Vt100_Output(
+        stdout=sys.stdout,
+        get_size=get_size,
+        term=os.environ.get("TERM"),
+        enable_cpr=False,
+    )
 
 def select_option(
     console: Console,
     title: str,
     options: list[str],
-) -> str:
+) -> str | None:
     if not options or len(options) > 9:
         raise ValueError("Provide between 1 and 9 options.")
 
@@ -30,7 +59,7 @@ def select_option(
         )
     )
 
-    console.print("[dim]Press a number to select.[/dim]")
+    console.print("[dim]Press a number to select · Esc to cancel[/dim]")
 
     bindings = KeyBindings()
 
@@ -40,8 +69,32 @@ def select_option(
 
         bindings.add(str(number), eager=True)(select)
 
-    @bindings.add("c-c", eager=True)
+    @bindings.add("escape", eager=True)
     def cancel(event):
-        event.app.exit(exception=KeyboardInterrupt)
+        event.app.exit(result=None)
 
-    return prompt("> ", key_bindings=bindings)
+    @bindings.add("enter", eager=True)
+    def ignore_enter(event):
+        event.app.output.bell()
+
+    @bindings.add(Keys.Any, eager=True)
+    def ignore_other_keys(event):
+        event.app.output.bell()
+
+    @bindings.add("c-c", eager=True)
+    def interrupt(event):
+        event.app.exit(exception=KeyboardInterrupt())
+
+    session = PromptSession(
+        output=create_terminal_output(),
+    )
+
+    result = session.prompt(
+        "> ",
+        key_bindings=bindings,
+    )
+
+    if result is not None and result not in options:
+        raise RuntimeError(f"Unexpected menu result: {result!r}")
+
+    return result

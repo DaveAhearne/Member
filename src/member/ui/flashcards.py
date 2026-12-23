@@ -9,6 +9,7 @@ from rich.text import Text
 from pylatexenc.latex2text import LatexNodes2Text
 
 from member.models.card import Card
+from member.models.deck import Deck
 from member.models.review import ReviewRating
 from member.repositories.card_repository import SQLiteCardRepository
 from member.services.study_service import StudyService
@@ -78,19 +79,20 @@ def render_content(console: Console, content: str) -> None:
 def study_cards(
     console: Console,
     study_service: StudyService,
-):
-    cards = study_service.get_due_cards()
+    deck: Deck,
+) -> bool:
+    cards = study_service.get_due_cards(deck.id)
 
     if not cards:
         console.print(
             Panel(
                 "[bold green]You're all caught up![/]\n\n"
-                "There are no flashcards due for review.",
+                f"No cards are due in [bold]{deck.name}[/].",
                 border_style="green",
                 padding=(1, 3),
             )
         )
-        return
+        return True
 
     for index, card in enumerate(cards, start=1):
         console.clear()
@@ -112,6 +114,10 @@ def study_cards(
             ["Again", "Hard", "Good", "Easy"],
         )
 
+        # Escape returns to the main menu without saving a review.
+        if rating is None:
+            return False
+
         study_service.review_card(
             card.id,
             ReviewRating(rating),
@@ -127,6 +133,8 @@ def study_cards(
             padding=(1, 3),
         )
     )
+
+    return True
 
 
 def show_card(
@@ -163,7 +171,8 @@ def show_answer(
 def add_card(
     console: Console,
     repository: SQLiteCardRepository,
-):
+    deck: Deck,
+) -> None:
     console.clear()
     console.rule("[bold cyan]ADD FLASHCARD[/]")
 
@@ -179,11 +188,16 @@ def add_card(
         console.print("[red]Back cannot be empty.[/]")
         return
 
-    card = repository.add(front, back)
+    card = repository.add(
+        front,
+        back,
+        deck_id=deck.id,
+    )
 
     console.print(
         Panel(
-            "[bold green]Flashcard created![/]",
+            "[bold green]Flashcard created![/]\n\n"
+            f"Added to [cyan]{deck.name}[/].",
             border_style="green",
             padding=(1, 3),
         )
@@ -199,16 +213,17 @@ def add_card(
 def browse_cards(
     console: Console,
     repository: SQLiteCardRepository,
-):
+    deck: Deck,
+) -> None:
     console.clear()
 
-    cards = repository.get_all()
+    cards = repository.get_all(deck_id=deck.id)
 
     if not cards:
         console.print("[yellow]No flashcards found.[/]")
         return
 
-    console.rule("[bold cyan]YOUR FLASHCARDS[/]")
+    console.rule(f"[bold cyan]{deck.name.upper()}[/]")
 
     for card in cards:
         console.print(
