@@ -1,17 +1,79 @@
+import re
+
+from rich.align import Align
 from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Prompt
-from rich.table import Table
+from rich.text import Text
+
+from pylatexenc.latex2text import LatexNodes2Text
 
 from member.models.card import Card
 from member.models.review import ReviewRating
-from member.repositories.review_repository import SQLiteReviewRepository
 from member.repositories.card_repository import SQLiteCardRepository
 from member.services.study_service import StudyService
 from member.ui.menu import select_option
 
-from rich.console import Console
-from rich.panel import Panel
+
+MATH_PATTERN = re.compile(
+    r"(\$\$.*?\$\$|\$(?!\$).*?\$)",
+    re.DOTALL,
+)
+
+LATEX_CONVERTER = LatexNodes2Text(math_mode="text")
+
+
+def convert_latex(formula: str) -> str:
+    """Convert LaTeX into readable Unicode mathematics."""
+    try:
+        return LATEX_CONVERTER.latex_to_text(
+            f"${formula}$"
+        ).strip()
+    except Exception:
+        return formula
+
+
+def render_content(console: Console, content: str) -> None:
+    """Render regular text and LaTeX mathematical expressions."""
+
+    parts = MATH_PATTERN.split(content)
+    text_buffer = Text()
+
+    for part in parts:
+        if not part:
+            continue
+
+        # Display mathematics: $$ ... $$
+        if part.startswith("$$") and part.endswith("$$"):
+            if text_buffer.plain:
+                console.print(text_buffer)
+                text_buffer = Text()
+
+            formula = part[2:-2].strip()
+            rendered = convert_latex(formula)
+
+            console.print()
+            console.print(
+                Align.center(
+                    Text(rendered, style="bold")
+                )
+            )
+            console.print()
+
+        # Inline mathematics: $ ... $
+        elif part.startswith("$") and part.endswith("$"):
+            formula = part[1:-1].strip()
+            rendered = convert_latex(formula)
+
+            text_buffer.append(rendered)
+
+        # Regular text
+        else:
+            text_buffer.append(part)
+
+    if text_buffer.plain:
+        console.print(text_buffer)
+
 
 def study_cards(
     console: Console,
@@ -75,35 +137,44 @@ def show_card(
 ) -> None:
     console.print(
         Panel(
-            card.front,
-            title=f"[bold cyan]CARD {index}/{total}[/]",
-            subtitle="[dim]FRONT[/]",
+            f"[bold cyan]CARD {index}/{total}[/]",
+            title="FRONT",
             border_style="cyan",
-            padding=(2, 6),
         )
     )
 
+    render_content(console, card.front)
 
-def show_answer(console: Console, card: Card) -> None:
+
+def show_answer(
+    console: Console,
+    card: Card,
+) -> None:
     console.print(
         Panel(
-            card.back,
-            title="[bold green]ANSWER[/]",
+            "[bold green]ANSWER[/]",
             border_style="green",
-            padding=(2, 6),
         )
     )
 
-def add_card(console: Console, repository: SQLiteCardRepository):
+    render_content(console, card.back)
+
+
+def add_card(
+    console: Console,
+    repository: SQLiteCardRepository,
+):
     console.clear()
     console.rule("[bold cyan]ADD FLASHCARD[/]")
 
     front = Prompt.ask("Front", console=console).strip()
+
     if not front:
         console.print("[red]Front cannot be empty.[/]")
         return
 
     back = Prompt.ask("Back", console=console).strip()
+
     if not back:
         console.print("[red]Back cannot be empty.[/]")
         return
@@ -112,15 +183,23 @@ def add_card(console: Console, repository: SQLiteCardRepository):
 
     console.print(
         Panel(
-            f"[bold]{card.front}[/]\n\n{card.back}",
-            title="[bold green]Flashcard created[/]",
+            "[bold green]Flashcard created![/]",
             border_style="green",
             padding=(1, 3),
         )
     )
 
+    console.print("\n[bold cyan]Front[/]")
+    render_content(console, card.front)
 
-def browse_cards(console: Console, repository: SQLiteCardRepository):
+    console.print("\n[bold green]Back[/]")
+    render_content(console, card.back)
+
+
+def browse_cards(
+    console: Console,
+    repository: SQLiteCardRepository,
+):
     console.clear()
 
     cards = repository.get_all()
@@ -129,13 +208,21 @@ def browse_cards(console: Console, repository: SQLiteCardRepository):
         console.print("[yellow]No flashcards found.[/]")
         return
 
-    table = Table(title="Your flashcards", box=None)
-
-    table.add_column("ID", style="dim")
-    table.add_column("Front", style="cyan")
-    table.add_column("Back", style="green")
+    console.rule("[bold cyan]YOUR FLASHCARDS[/]")
 
     for card in cards:
-        table.add_row(str(card.id), card.front, card.back)
+        console.print(
+            Panel(
+                f"[dim]ID: {card.id}[/]",
+                title="[bold cyan]FLASHCARD[/]",
+                border_style="cyan",
+            )
+        )
 
-    console.print(table)
+        console.print("[bold cyan]Front[/]")
+        render_content(console, card.front)
+
+        console.print("\n[bold green]Back[/]")
+        render_content(console, card.back)
+
+        console.print()
