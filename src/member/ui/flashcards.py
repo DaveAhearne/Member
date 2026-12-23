@@ -3,8 +3,10 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
 
-from member.models import Card
-from member.repo import SQLiteCardRepository
+from member.models.card import Card
+from member.models.review import ReviewRating
+from member.repositories.review_repository import SQLiteReviewRepository
+from member.repositories.card_repository import SQLiteCardRepository
 from member.ui.menu import select_option
 
 
@@ -54,15 +56,16 @@ def browse_cards(console: Console, repository: SQLiteCardRepository):
 
     console.print(table)
 
-
-def study_cards(console: Console, repository: SQLiteCardRepository):
+def study_cards(
+    console: Console,
+    repository: SQLiteCardRepository,
+    review_repository: SQLiteReviewRepository,
+):
     cards = repository.get_all()
 
     if not cards:
         console.print("[yellow]No flashcards to study.[/]")
         return
-
-    results = []
 
     for index, card in enumerate(cards, start=1):
         console.clear()
@@ -80,17 +83,17 @@ def study_cards(console: Console, repository: SQLiteCardRepository):
             ["Again", "Hard", "Good", "Easy"],
         )
 
-        results.append({
-            "card": card.front,
-            "rating": rating,
-        })
+        review_repository.add(
+            card_id=card.id,
+            rating=ReviewRating(rating),
+        )
 
     console.clear()
 
     console.print(
         Panel(
             f"[bold green]Session complete![/]\n\n"
-            f"Reviewed {len(results)} flashcards.",
+            f"Reviewed {index} flashcards.",
             border_style="green",
             padding=(1, 3),
         )

@@ -1,24 +1,16 @@
 import sqlite3
 from pathlib import Path
 
-from member.models import Card
+from member.models.card import Card
+from member.repositories.database import Database
 
 class SQLiteCardRepository:
 
-    def __init__(self, database: str | Path = "flashcards.db"):
-        database = str(database)
-
-        if database != ":memory:":
-            path = Path(database).expanduser()
-            path.parent.mkdir(parents=True, exist_ok=True)
-            database = str(path)
-
-        self._connection = sqlite3.connect(database)
-        self._connection.row_factory = sqlite3.Row
-
+    def __init__(self, database: Database):
+        self._connection = database.connection
         self._create_tables()
 
-    def _create_tables(self):
+    def _create_tables(self) -> None:
         self._connection.execute("""
             CREATE TABLE IF NOT EXISTS cards (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,7 +34,7 @@ class SQLiteCardRepository:
         )
 
     @staticmethod
-    def _validate(front: str, back: str):
+    def _validate(front: str, back: str) -> None:
         if not front.strip():
             raise ValueError("Card front cannot be empty.")
 
@@ -69,7 +61,9 @@ class SQLiteCardRepository:
         card = self.get(card_id)
 
         if card is None:
-            raise RuntimeError(f"Failed to retrieve inserted card {card_id}.")
+            raise RuntimeError(
+                f"Failed to retrieve inserted card {card_id}."
+            )
 
         return card
 
@@ -83,7 +77,11 @@ class SQLiteCardRepository:
 
     def get_all(self) -> list[Card]:
         rows = self._connection.execute(
-            "SELECT * FROM cards ORDER BY id"
+            """
+            SELECT *
+            FROM cards
+            ORDER BY id
+            """
         ).fetchall()
 
         return [self._to_card(row) for row in rows]
@@ -93,7 +91,8 @@ class SQLiteCardRepository:
 
         rows = self._connection.execute(
             """
-            SELECT * FROM cards
+            SELECT *
+            FROM cards
             WHERE front LIKE ? OR back LIKE ?
             ORDER BY id
             """,
@@ -102,7 +101,12 @@ class SQLiteCardRepository:
 
         return [self._to_card(row) for row in rows]
 
-    def update(self, card_id: int, front: str, back: str) -> bool:
+    def update(
+        self,
+        card_id: int,
+        front: str,
+        back: str,
+    ) -> bool:
         self._validate(front, back)
 
         with self._connection:
@@ -135,7 +139,7 @@ class SQLiteCardRepository:
 
         return row[0]
 
-    def close(self):
+    def close(self) -> None:
         self._connection.close()
 
     def __enter__(self):
