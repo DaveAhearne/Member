@@ -123,6 +123,33 @@ class SQLiteCardRepository:
 
         return cursor.rowcount > 0
 
+    def get_many(self, card_ids: list[int]) -> list[Card]:
+        if not card_ids:
+            return []
+
+        placeholders = ", ".join("?" for _ in card_ids)
+
+        rows = self._connection.execute(
+            f"""
+            SELECT *
+            FROM cards
+            WHERE id IN ({placeholders})
+            """,
+            card_ids,
+        ).fetchall()
+
+        cards = {
+            row["id"]: self._to_card(row)
+            for row in rows
+        }
+
+        # Preserve the order of the supplied IDs.
+        return [
+            cards[card_id]
+            for card_id in card_ids
+            if card_id in cards
+        ]
+
     def delete(self, card_id: int) -> bool:
         with self._connection:
             cursor = self._connection.execute(

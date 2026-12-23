@@ -7,7 +7,6 @@ class ReviewRating(str, Enum):
     GOOD = "Good"
     EASY = "Easy"
 
-
 @dataclass(frozen=True)
 class Review:
     id: int
