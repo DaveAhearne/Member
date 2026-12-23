@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "member"
+version = "0.1.0"
+description = "Interactive console flashcard app"
+requires-python = ">=3.11"
+dependencies = [
+    "questionary>=2.0",
+    "rich>=13.0",
+]
+
+[project.scripts]
+member = "member.main:main"
