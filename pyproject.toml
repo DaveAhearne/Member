@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 dependencies = [
     "questionary>=2.0",
     "rich>=13.0",
+    "prompt-toolkit>=3.0",
 ]
 
 [project.scripts]
