@@ -115,6 +115,39 @@ class SQLiteCardRepository:
 
         return card
 
+    def add_many(
+        self,
+        cards: list[tuple[str, str]],
+        *,
+        deck_id: int,
+    ) -> int:
+        """
+        Add (front, back) pairs to a deck in a single transaction.
+
+        Cards already in the deck are skipped. Returns the number added.
+        """
+        seen = {(card.front, card.back) for card in self.get_all(deck_id)}
+        new_cards = []
+
+        for front, back in cards:
+            self._validate(front, back)
+            key = (front.strip(), back.strip())
+
+            if key not in seen:
+                seen.add(key)
+                new_cards.append((deck_id, *key))
+
+        with self._connection:
+            self._connection.executemany(
+                """
+                INSERT INTO cards (deck_id, front, back)
+                VALUES (?, ?, ?)
+                """,
+                new_cards,
+            )
+
+        return len(new_cards)
+
     def get(self, card_id: int) -> Card | None:
         row = self._connection.execute(
             "SELECT * FROM cards WHERE id = ?",

@@ -1,19 +1,21 @@
 import re
+from pathlib import Path
 
 from rich.align import Align
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.text import Text
-
-from pylatexenc.latex2text import LatexNodes2Text
 
 from member.models.card import Card
 from member.models.deck import Deck
 from member.models.review import ReviewRating
 from member.repositories.card_repository import SQLiteCardRepository
+from member.services.csv_import import read_cards
 from member.services.study_service import StudyService
 from member.ui.input import prompt_text, wait_for_enter
+from member.ui.latex import convert_latex
 from member.ui.menu import select_option
 
 
@@ -22,17 +24,13 @@ MATH_PATTERN = re.compile(
     re.DOTALL,
 )
 
-LATEX_CONVERTER = LatexNodes2Text(math_mode="text")
 
+def is_on_own_line(content: str, start: int, end: int) -> bool:
+    """Check that only whitespace shares a line with content[start:end]."""
+    before = content[:start].rsplit("\n", 1)[-1]
+    after = content[end:].split("\n", 1)[0]
 
-def convert_latex(formula: str) -> str:
-    """Convert LaTeX into readable Unicode mathematics."""
-    try:
-        return LATEX_CONVERTER.latex_to_text(
-            f"${formula}$"
-        ).strip()
-    except Exception:
-        return formula
+    return not before.strip() and not after.strip()
 
 
 def render_content(console: Console, content: str) -> None:
@@ -40,13 +38,17 @@ def render_content(console: Console, content: str) -> None:
 
     parts = MATH_PATTERN.split(content)
     text_buffer = Text()
+    end = 0
 
     for part in parts:
         if not part:
             continue
 
-        # Display mathematics: $$ ... $$
-        if part.startswith("$$") and part.endswith("$$"):
+        start, end = end, end + len(part)
+        is_double = part.startswith("$$") and part.endswith("$$")
+
+        # Display mathematics: $$ ... $$ with nothing else on its line.
+        if is_double and is_on_own_line(content, start, end):
             if text_buffer.plain:
                 console.print(text_buffer)
                 text_buffer = Text()
@@ -62,9 +64,10 @@ def render_content(console: Console, content: str) -> None:
             )
             console.print()
 
-        # Inline mathematics: $ ... $
+        # Inline mathematics: $ ... $, or $$ ... $$ within a sentence.
         elif part.startswith("$") and part.endswith("$"):
-            formula = part[1:-1].strip()
+            width = 2 if is_double else 1
+            formula = part[width:-width].strip()
             rendered = convert_latex(formula)
 
             text_buffer.append(rendered)
@@ -229,6 +232,49 @@ def add_card(
     render_content(console, card.back)
 
     return True
+
+def import_cards(
+    console: Console,
+    repository: SQLiteCardRepository,
+    deck: Deck,
+) -> bool:
+    console.clear()
+    console.rule("[bold cyan]IMPORT CSV[/]")
+
+    while True:
+        path = prompt_text(console, "Path to CSV file")
+
+        if path is None:
+            return False
+
+        # Terminals often quote paths that are dragged into them.
+        path = path.strip().strip("'\"")
+
+        if path:
+            break
+
+        console.print("[red]Path cannot be empty.[/]")
+
+    try:
+        cards = read_cards(Path(path).expanduser())
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Import failed: {escape(str(exc))}[/]")
+        return True
+
+    added = repository.add_many(cards, deck_id=deck.id)
+
+    console.print(
+        Panel(
+            "[bold green]Import complete![/]\n\n"
+            f"Added [bold]{added}[/] cards to [cyan]{escape(deck.name)}[/].\n"
+            f"Skipped [bold]{len(cards) - added}[/] duplicates.",
+            border_style="green",
+            padding=(1, 3),
+        )
+    )
+
+    return True
+
 
 def browse_cards(
     console: Console,

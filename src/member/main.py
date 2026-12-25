@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from rich.console import Console
 
 from member.repositories.card_repository import SQLiteCardRepository
@@ -15,11 +17,13 @@ from member.ui.decks import choose_deck, create_deck
 from member.ui.flashcards import (
     add_card,
     browse_cards,
+    import_cards,
     study_cards,
 )
 
 
-DATABASE_PATH = "data/cards.db"
+# A fixed location, so every directory you run from shares the same cards.
+DATABASE_PATH = Path.home() / ".local" / "share" / "member" / "cards.db"
 
 
 def main() -> None:
@@ -60,6 +64,7 @@ def main() -> None:
                     [
                         "Study a deck",
                         "Add flashcard",
+                        "Import CSV",
                         "Browse a deck",
                         "Create deck",
                         "Exit",
@@ -95,6 +100,25 @@ def main() -> None:
                         continue
 
                     completed = add_card(
+                        console,
+                        card_repository,
+                        deck,
+                    )
+
+                    if not completed:
+                        continue
+
+                elif choice == "Import CSV":
+                    deck = choose_deck(
+                        console,
+                        deck_repository,
+                        "Which deck should these cards be imported into?",
+                    )
+
+                    if deck is None:
+                        continue
+
+                    completed = import_cards(
                         console,
                         card_repository,
                         deck,
