@@ -1,3 +1,4 @@
+import random
 from datetime import datetime, timezone
 
 from member.models.card import Card
@@ -22,10 +23,13 @@ class StudyService:
         self._scheduler = scheduler
 
     def get_due_cards(self, deck_id: int) -> list[Card]:
+        """Return the cards due in a deck, in a new random order each time."""
         due_ids = self._schedules.get_due_card_ids(
             deck_id=deck_id,
             now=datetime.now(timezone.utc),
         )
+
+        random.shuffle(due_ids)
 
         return self._cards.get_many(due_ids)
 

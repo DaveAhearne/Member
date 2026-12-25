@@ -98,7 +98,7 @@ A deck named `Default` is created for you.
 
 ### Studying
 
-Each due card shows its front. Press Enter to reveal the answer, then rate how
+Due cards are shuffled each time you start studying. Each one shows its front. Press Enter to reveal the answer, then rate how
 well you remembered it. The rating sets when the card is next due:
 
 | Rating | Next review                                                |
