@@ -85,6 +85,8 @@ def study_cards(
     study_service: StudyService,
     deck: Deck,
 ) -> bool:
+    console.clear()
+
     cards = study_service.get_due_cards(deck.id)
 
     if not cards:

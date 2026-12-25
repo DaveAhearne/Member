@@ -13,7 +13,7 @@ from member.services.study_service import StudyService
 
 from member.ui.input import wait_for_enter
 from member.ui.menu import select_option
-from member.ui.decks import choose_deck, create_deck
+from member.ui.decks import choose_deck, create_deck, review_reminder
 from member.ui.flashcards import (
     add_card,
     browse_cards,
@@ -69,6 +69,10 @@ def main() -> None:
                         "Create deck",
                         "Exit",
                     ],
+                    footer=review_reminder(
+                        deck_repository,
+                        schedule_repository,
+                    ),
                 )
 
                 if choice is None or choice == "Exit":

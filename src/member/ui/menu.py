@@ -11,7 +11,7 @@ from prompt_toolkit import prompt
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.keys import Keys
 
-from rich.console import Console
+from rich.console import Console, RenderableType
 from rich.panel import Panel
 from rich.table import Table
 
@@ -41,6 +41,7 @@ def select_option(
     console: Console,
     title: str,
     options: list[str],
+    footer: RenderableType | None = None,
 ) -> str | None:
     if not options or len(options) > 9:
         raise ValueError("Provide between 1 and 9 options.")
@@ -60,6 +61,9 @@ def select_option(
             padding=(1, 3),
         )
     )
+
+    if footer is not None:
+        console.print(footer)
 
     console.print("[dim]Press a number to select · Esc to cancel[/dim]")
 

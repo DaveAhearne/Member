@@ -1,16 +1,70 @@
-from rich.console import Console
+from rich.console import Console, Group
 from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
 
 from member.models.deck import Deck
 from member.repositories.deck_repository import SQLiteDeckRepository
+from member.repositories.schedule_repository import SQLiteScheduleRepository
 from member.ui.input import prompt_text
 from member.ui.menu import select_option
+
+def review_reminder(
+    decks: SQLiteDeckRepository,
+    schedules: SQLiteScheduleRepository,
+) -> Panel:
+    """A friendly summary of the decks that have cards to review."""
+    due_decks = [
+        (deck, count)
+        for deck in decks.get_all()
+        if (count := schedules.count_due(deck.id))
+    ]
+
+    if not due_decks:
+        return Panel(
+            "🎉 [bold green]You're all caught up![/] "
+            "Nothing to review right now.",
+            border_style="green",
+            padding=(1, 3),
+        )
+
+    total = sum(count for _, count in due_decks)
+
+    table = Table.grid(padding=(0, 4))
+    table.add_column()
+    table.add_column(justify="right", style="bold yellow")
+
+    for deck, count in due_decks:
+        # Control characters in a name would garble the terminal.
+        name = "".join(c for c in deck.name if c.isprintable())
+
+        table.add_row(
+            Text(f"• {name or '(unnamed)'}"),
+            _card_count(count),
+        )
+
+    heading = (
+        "👋 You've got "
+        f"[bold yellow]{_card_count(total)}[/] due for review today."
+    )
+
+    return Panel(
+        Group(heading, "", table),
+        title="[bold]Ready when you are[/]",
+        border_style="yellow",
+        padding=(1, 3),
+    )
+
+def _card_count(count: int) -> str:
+    return f"{count} card" if count == 1 else f"{count} cards"
 
 def choose_deck(
     console: Console,
     repository: SQLiteDeckRepository,
     title: str = "Select a deck",
 ) -> Deck | None:
+    console.clear()
+
     decks = repository.get_all()
 
     if not decks:

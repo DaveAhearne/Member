@@ -82,6 +82,8 @@ cp -i data/cards.db ~/.local/share/member/cards.db
 ## Usage
 
 Choose from the main menu by pressing the option's number. Press Esc to cancel.
+Below the menu, a reminder shows how many cards are due for review and which
+decks they're in, including cards you haven't studied yet.
 
 | Option        | Description                               |
 | ------------- | ----------------------------------------- |
